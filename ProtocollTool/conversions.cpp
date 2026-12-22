@@ -4,6 +4,7 @@
 #include <string>
 #include <sstream>
 #include <iostream>
+#include <stdexcept>
 #include <boost/date_time/gregorian/gregorian.hpp>
 
 tm get_localtime(const time_t& tt) {
@@ -58,6 +59,19 @@ CONV_ERROR str2float(float& f, char const* s)
     return CONV_SUCCESS;
 }
 
+// Boost throws for days that do not exist, for instance the 31st of June
+static CONV_ERROR make_date(boost::gregorian::date& date, int year, int month, int day)
+{
+    try {
+        date = boost::gregorian::date(static_cast<short unsigned int>(year), static_cast<short unsigned int>(month), static_cast<short unsigned int>(day));
+    }
+    catch (const std::out_of_range&) {
+        std::cout << day << "." << month << "." << year << " is not a valid date." << std::endl;
+        return CONV_INCONVERTIBLE;
+    }
+    return CONV_SUCCESS;
+}
+
 CONV_ERROR str2date(time_t& t, const std::string& s)
 {
     // get current date
@@ -74,7 +88,7 @@ CONV_ERROR str2date(time_t& t, const std::string& s)
     }
     else if (s == "yesterday" || s == "y")
     {
-        boost::gregorian::date yesterday(today.year(), today.month(), today.day() - 1);
+        boost::gregorian::date yesterday = today - boost::gregorian::days(1);
         tdm = boost::gregorian::to_tm(yesterday);
         t = mktime(&tdm);
         return CONV_SUCCESS;
@@ -96,7 +110,7 @@ CONV_ERROR str2date(time_t& t, const std::string& s)
             int day;
             ret_day = str2int(day, s.c_str());
 
-            if (ret_day == CONV_INCONVERTIBLE) {
+            if (ret_day != CONV_SUCCESS) {
                 std::cout << "Given string " << s << " is not parsable to a date value." << std::endl;
                 return CONV_INCONVERTIBLE;
             }
@@ -106,7 +120,9 @@ CONV_ERROR str2date(time_t& t, const std::string& s)
             }
             
 
-            set_date = boost::gregorian::date(today.year(), today.month(), static_cast<short unsigned int>(day));
+            if (make_date(set_date, today.year(), today.month(), day) != CONV_SUCCESS) {
+                return CONV_INCONVERTIBLE;
+            }
             tdm = boost::gregorian::to_tm(set_date);
             t = mktime(&tdm);
            
@@ -117,7 +133,7 @@ CONV_ERROR str2date(time_t& t, const std::string& s)
             ret_day = str2int(day, s.substr(0, positions.at(0)).c_str());
             ret_month = str2int(month, s.substr(positions.at(0) + 1).c_str());
 
-            if (ret_day == CONV_INCONVERTIBLE || ret_month == CONV_INCONVERTIBLE) {
+            if (ret_day != CONV_SUCCESS || ret_month != CONV_SUCCESS) {
                 std::cout << "Given string " << s << " is not parsable to a date value." << std::endl;
                 return CONV_INCONVERTIBLE;
             }
@@ -131,7 +147,9 @@ CONV_ERROR str2date(time_t& t, const std::string& s)
             }
             
 
-            set_date = boost::gregorian::date(today.year(), static_cast<short unsigned int>(month), static_cast<short unsigned int>(day));
+            if (make_date(set_date, today.year(), month, day) != CONV_SUCCESS) {
+                return CONV_INCONVERTIBLE;
+            }
             tdm = boost::gregorian::to_tm(set_date);
             t = mktime(&tdm);
             
@@ -144,7 +162,7 @@ CONV_ERROR str2date(time_t& t, const std::string& s)
             ret_month = str2int(month, s.substr(positions.at(0) + 1, positions.at(1) - positions.at(0) - 1).c_str());
             ret_year = str2int(year, s.substr(positions.at(1) + 1).c_str());
 
-            if (ret_day == CONV_INCONVERTIBLE || ret_month == CONV_INCONVERTIBLE ||ret_year == CONV_INCONVERTIBLE) {
+            if (ret_day != CONV_SUCCESS || ret_month != CONV_SUCCESS ||ret_year != CONV_SUCCESS) {
                 std::cout << "Given string " << s << " is not parsable to a date value." << std::endl;
                 return CONV_INCONVERTIBLE;
             }
@@ -157,7 +175,9 @@ CONV_ERROR str2date(time_t& t, const std::string& s)
                 return CONV_INCONVERTIBLE;
             }
 
-            set_date = boost::gregorian::date(static_cast<short unsigned int>(year), static_cast<short unsigned int>(month), static_cast<short unsigned int>(day));
+            if (make_date(set_date, year, month, day) != CONV_SUCCESS) {
+                return CONV_INCONVERTIBLE;
+            }
             tdm = boost::gregorian::to_tm(set_date);
             t = mktime(&tdm);
             
@@ -176,6 +196,10 @@ CONV_ERROR str2date(time_t& t, const std::string& s)
 
 CONV_ERROR str2date_short(time_t& t, const std::string& s)
 {
+    if (s.size() < 8) {
+        return CONV_INCONVERTIBLE;
+    }
+
     int day, month, year;
     CONV_ERROR ret1, ret2, ret3;
     ret1 = str2int(day, s.substr(0, 2).c_str());
@@ -187,7 +211,10 @@ CONV_ERROR str2date_short(time_t& t, const std::string& s)
         return CONV_INCONVERTIBLE;
     }
 
-    boost::gregorian::date set_date(static_cast<short unsigned int>(year), static_cast<short unsigned int>(month), static_cast<short unsigned int>(day));
+    boost::gregorian::date set_date;
+    if (make_date(set_date, year, month, day) != CONV_SUCCESS) {
+        return CONV_INCONVERTIBLE;
+    }
     tm tdm = boost::gregorian::to_tm(set_date);
     t = mktime(&tdm);
 

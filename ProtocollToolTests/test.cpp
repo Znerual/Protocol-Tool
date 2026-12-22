@@ -1,5 +1,7 @@
 #include "pch.h"
+#ifdef _WIN32
 #include <Shlwapi.h>
+#endif
 
 #include "../ProtocollTool/conversions.h"
 #include "../ProtocollTool/utils.h"
@@ -8,8 +10,10 @@
 #include "../ProtocollTool/trietree.h"
 #include "../ProtocollTool/autocomplete.h"
 #include "../ProtocollTool/enums.h"
-//#include <boost/date_time/gregorian/gregorian.hpp>
+#include <boost/date_time/gregorian/gregorian.hpp>
 
+// the CMake build links the sources, the Visual Studio project includes them here
+#ifdef _WIN32
 #include "../ProtocollTool/conversions.cpp"
 #include "../ProtocollTool/log.cpp"
 #include "../ProtocollTool/file_manager.cpp"
@@ -17,8 +21,16 @@
 #include "../ProtocollTool/Config.cpp"
 #include "../ProtocollTool/trietree.cpp"
 #include "../ProtocollTool/autocomplete.cpp"
+#endif
 
+#ifndef PROTOCOL_TOOL_DATA_DIR
+#define PROTOCOL_TOOL_DATA_DIR "../ProtocollTool"
+#endif
+
+#include <list>
 #include <string>
+
+using namespace std;
 
 
 
@@ -71,7 +83,7 @@ TEST(Conversions, str2date) {
 	time_t t1, t2, t3, t4;
 	tm td1, td2, td3, td4;
 	t1 = std::time(NULL);
-	localtime_s(&td1, &t1);
+	td1 = get_localtime(t1);
 	boost::gregorian::date today = boost::gregorian::date_from_tm(td1);
 
 	boost::gregorian::date d2, d3, d4;
@@ -342,7 +354,7 @@ TEST(triertree, tree_structure2) {
 TEST(utils, read_cmd_names)
 {
 	CMD_NAMES cmd_names;
-	read_cmd_names(filesystem::path("D:\\Code\\C++\\VisualStudioProjects\\ProtocollTool\\ProtocollTool\\cmd_names.dat"), cmd_names);
+	read_cmd_names(filesystem::path(PROTOCOL_TOOL_DATA_DIR "/cmd_names.dat"), cmd_names);
 	EXPECT_EQ(cmd_names.cmd_names.right.at(CMD::NEW), "new");
 	// TODO for all parameter
 }
@@ -350,7 +362,7 @@ TEST(utils, read_cmd_names)
 TEST(utils, read_command_structure_pa)
 {
 	CMD_STRUCTURE cmd_structure;
-	read_cmd_structure(filesystem::path("D:\\Code\\C++\\VisualStudioProjects\\ProtocollTool\\ProtocollTool\\cmd.dat"), cmd_structure);
+	read_cmd_structure(filesystem::path(PROTOCOL_TOOL_DATA_DIR "/cmd.dat"), cmd_structure);
 
 	// check pa
 	EXPECT_EQ(cmd_structure[CMD::NEW].first.front(), PA::DATE);
@@ -361,7 +373,7 @@ TEST(utils, read_command_structure_pa)
 TEST(utils, read_command_structure_oa)
 {
 	CMD_STRUCTURE cmd_structure;
-	read_cmd_structure(filesystem::path("D:\\Code\\C++\\VisualStudioProjects\\ProtocollTool\\ProtocollTool\\cmd.dat"), cmd_structure);
+	read_cmd_structure(filesystem::path(PROTOCOL_TOOL_DATA_DIR "/cmd.dat"), cmd_structure);
 
 	// check oa
 	EXPECT_TRUE(cmd_structure[CMD::NEW].second.contains(OA::DATA));
@@ -370,7 +382,7 @@ TEST(utils, read_command_structure_oa)
 TEST(utils, read_command_structure_oaoa)
 {
 	CMD_STRUCTURE cmd_structure;
-	read_cmd_structure(filesystem::path("D:\\Code\\C++\\VisualStudioProjects\\ProtocollTool\\ProtocollTool\\cmd.dat"), cmd_structure);
+	read_cmd_structure(filesystem::path(PROTOCOL_TOOL_DATA_DIR "/cmd.dat"), cmd_structure);
 
 	// check oa
 	EXPECT_EQ(cmd_structure[CMD::NEW].second.at(OA::DATA).size(), 0);
@@ -382,8 +394,8 @@ TEST(utils, find_cmd_suggestion) {
 	COMMAND_INPUT auto_input;
 	list<string> tags{"Tag1", "TaestTag2"};
 	list<string> mode_names{"mode1", "mode2", "fancy_mode"};
-	read_cmd_names(filesystem::path("D:\\Code\\C++\\VisualStudioProjects\\ProtocollTool\\ProtocollTool\\cmd_names.dat"), auto_input.cmd_names);
-	read_cmd_structure(filesystem::path("D:\\Code\\C++\\VisualStudioProjects\\ProtocollTool\\ProtocollTool\\cmd.dat"), auto_input.cmd_structure);
+	read_cmd_names(filesystem::path(PROTOCOL_TOOL_DATA_DIR "/cmd_names.dat"), auto_input.cmd_names);
+	read_cmd_structure(filesystem::path(PROTOCOL_TOOL_DATA_DIR "/cmd.dat"), auto_input.cmd_structure);
 	AUTOCOMPLETE auto_comp(auto_input.cmd_names, tags, mode_names);
 
 	auto_input.input =  "fin";

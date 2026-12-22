@@ -4,9 +4,37 @@
 #include <regex>
 #include <boost/algorithm/string.hpp>
 
+#ifndef _WIN32
+#include <spawn.h>
+#include <sys/wait.h>
+
+extern char** environ;
+#endif
+
 using namespace std;
 
 #ifndef _WIN32
+// Starts a program without a shell, so that spaces and special characters in file names are safe.
+// Returns the exit code, or -1 if the program could not be started.
+static int run_program(vector<string> args)
+{
+	vector<char*> argv;
+	for (auto& arg : args) {
+		argv.push_back(arg.data());
+	}
+	argv.push_back(nullptr);
+
+	pid_t pid;
+	if (posix_spawnp(&pid, argv[0], nullptr, nullptr, argv.data(), environ) != 0) {
+		return -1;
+	}
+	int status;
+	if (waitpid(pid, &status, 0) < 0 || !WIFEXITED(status)) {
+		return -1;
+	}
+	return WEXITSTATUS(status);
+}
+
 template <typename TP>
 std::time_t to_time_t(TP tp)
 {
@@ -57,20 +85,23 @@ void open_file(Log& logger, const PATHS paths, const filesystem::path file, vect
 #else
 void open_file(Log& logger, const PATHS paths, const filesystem::path file) {
 
-	system(("xdg-open " + file.string()).c_str());
+	if (run_program({ "xdg-open", file.string() }) != 0) {
+		logger << "Could not open " << file.string() << " with xdg-open." << endl;
+	}
 
 }
 #endif
 
 int convert_document_to(const std::string& format, const std::string& ending, const PATHS& paths, const std::string& filename, const std::string& output_filename)
 {
-	const string command_html = "pandoc -f markdown " + (paths.base_path / paths.tmp_path / filesystem::path(filename)).string() + " -t " + format + " -o " + (paths.base_path / paths.tmp_path / filesystem::path(output_filename + "." + ending)).string();
+	const string input_path = (paths.base_path / paths.tmp_path / filesystem::path(filename)).string();
+	const string output_path = (paths.base_path / paths.tmp_path / filesystem::path(output_filename + "." + ending)).string();
 #ifdef _WIN32
+	const string command_html = "pandoc -f markdown \"" + input_path + "\" -t " + format + " -o \"" + output_path + "\"";
 	FILE* pipe = _popen(command_html.c_str(), "r");
 	int returnCode = _pclose(pipe);
 #else
-	FILE* pipe = popen(command_html.c_str(), "r");
-	int returnCode = pclose(pipe);
+	int returnCode = run_program({ "pandoc", "-f", "markdown", input_path, "-t", format, "-o", output_path });
 #endif
 	return returnCode;
 }
@@ -407,7 +438,7 @@ void parse_file(Log& logger, const PATHS& paths, const string& filename) {
 
 	// matcher for links and images
 	regex pat_link("(\\[\\w+\\])(\\([\\w\\.\\/]+\\))");
-	regex pat_image("!(\\[\w+\\])(\\([\\w\\.\\/]+\\))");
+	regex pat_image("!(\\[\\w+\\])(\\([\\w\\.\\/]+\\))");
 
 	string line, last_section = "";
 	bool metadata = false;

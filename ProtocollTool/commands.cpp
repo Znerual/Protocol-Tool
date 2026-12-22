@@ -740,7 +740,8 @@ void Show_details::run(std::map<PA, std::vector<std::string>>& pargs, std::vecto
 		//*logger << path << endl;
 		//continue;
 		string filename = filesystem::path(path).stem().string();
-		str2date_short(note_date, filename.substr(0, 8));
+		if (str2date_short(note_date, filename) != CONV_SUCCESS)
+			continue;
 		date2str(date_str, note_date);
 		output = date_str;
 		//*logger << "  " << date_str;
@@ -863,6 +864,7 @@ void Add_note::run(std::map<PA, std::vector<std::string>>& pargs, std::vector<OA
 
 	if (pargs.size() == 0 || !pargs.contains(PA::DATE)) {
 		*logger << "Need to input a date for the note" << endl;
+		return;
 	}
 
 	time_t date;
@@ -1201,20 +1203,23 @@ void filter_notes(Log* logger, PATHS* paths, Config* conf, int *active_mode, std
 		if (oastrargs.contains(OA::DATE_R))
 		{
 			time_t note_date;
-			str2date_short(note_date, filesystem::path(path).stem().string());
+			if (str2date_short(note_date, filesystem::path(path).stem().string()) != CONV_SUCCESS)
+				continue;
 			if (oastrargs.at(OA::DATE_R).size() == 1)
 			{
 				size_t del_pos = oastrargs.at(OA::DATE_R).at(0).find_first_of("-:");
 				if (del_pos == string::npos) {
 					time_t filter_date;
-					str2date(filter_date, oastrargs.at(OA::DATE_R).at(0));
+					if (str2date(filter_date, oastrargs.at(OA::DATE_R).at(0)) != CONV_SUCCESS)
+						return;
 					if (filter_date != note_date)
 						continue;
 				}
 				else {
 					time_t filter_begin, filter_end;
-					str2date(filter_begin, oastrargs.at(OA::DATE_R).at(0).substr(0, del_pos));
-					str2date(filter_end, oastrargs.at(OA::DATE_R).at(0).substr(del_pos+1));
+					if (str2date(filter_begin, oastrargs.at(OA::DATE_R).at(0).substr(0, del_pos)) != CONV_SUCCESS
+						|| str2date(filter_end, oastrargs.at(OA::DATE_R).at(0).substr(del_pos+1)) != CONV_SUCCESS)
+						return;
 					if (note_date < filter_begin || note_date > filter_end) {
 						continue;
 					}
@@ -1223,8 +1228,9 @@ void filter_notes(Log* logger, PATHS* paths, Config* conf, int *active_mode, std
 			}
 			else if (oastrargs.at(OA::DATE_R).size() == 2) {
 				time_t filter_begin, filter_end;
-				str2date(filter_begin, oastrargs.at(OA::DATE_R).at(0));
-				str2date(filter_end, oastrargs.at(OA::DATE_R).at(1));
+				if (str2date(filter_begin, oastrargs.at(OA::DATE_R).at(0)) != CONV_SUCCESS
+					|| str2date(filter_end, oastrargs.at(OA::DATE_R).at(1)) != CONV_SUCCESS)
+					return;
 				if (note_date < filter_begin || note_date > filter_end) {
 					continue;
 				}
@@ -1238,7 +1244,9 @@ void filter_notes(Log* logger, PATHS* paths, Config* conf, int *active_mode, std
 		// filter for version
 		if (oastrargs.contains(OA::VERS_R))
 		{
-			string note_version = to_string(filesystem::path(path).stem().string()[8]);
+			// file names are ddmmyyyy followed by the version letter
+			const string note_name = filesystem::path(path).stem().string();
+			const string note_version = note_name.size() > 8 ? note_name.substr(8, 1) : "";
 			if (find(oastrargs.at(OA::VERS_R).begin(), oastrargs.at(OA::VERS_R).end(), note_version) == oastrargs.at(OA::VERS_R).end())
 			{
 				continue;
@@ -1301,7 +1309,7 @@ void filter_notes(Log* logger, PATHS* paths, Config* conf, int *active_mode, std
 		{
 			bool has_tag = false;
 			string tag_copy;
-			for (const auto& tag : oastrargs.at(OA::CTAGS))
+			for (const auto& tag : oastrargs.at(OA::NTAGS))
 			{
 				tag_copy = trim(tag);
 				boost::algorithm::to_lower(tag_copy);

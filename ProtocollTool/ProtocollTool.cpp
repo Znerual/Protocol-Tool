@@ -55,6 +55,15 @@ map<string, int> tag_count;
 unordered_map<int, string> mode_names;
 #endif
 
+#ifndef _WIN32
+// folder with para.conf and the cmd*.dat files
+static filesystem::path get_data_dir()
+{
+    const char* data_dir = getenv("PROTOCOL_TOOL_HOME");
+    return data_dir != NULL ? filesystem::path(data_dir) : filesystem::path("/opt/protocol-tool");
+}
+#endif
+
 int main()
 {
     #ifdef _WIN32
@@ -78,7 +87,7 @@ int main()
 #ifdef _WIN32
     load_config("para.conf", conf);
 #else
-    load_config("/opt/protocol-tool/para.conf", conf);
+    load_config((get_data_dir() / "para.conf").string(), conf);
 #endif
 
     // read in config arguments and setup paths
@@ -204,9 +213,9 @@ int main()
     read_cmd_names(filesystem::path("cmd_names.dat"), auto_input.cmd_names);
     read_cmd_help(filesystem::path("cmd_help.dat"), auto_input.cmd_names);
 #else
-    read_cmd_structure(filesystem::path("/opt/protocol-tool/cmd.dat"), auto_input.cmd_structure);
-    read_cmd_names(filesystem::path("/opt/protocol-tool/cmd_names.dat"), auto_input.cmd_names);
-    read_cmd_help(filesystem::path("/opt/protocol-tool/cmd_help.dat"), auto_input.cmd_names);
+    read_cmd_structure(get_data_dir() / "cmd.dat", auto_input.cmd_structure);
+    read_cmd_names(get_data_dir() / "cmd_names.dat", auto_input.cmd_names);
+    read_cmd_help(get_data_dir() / "cmd_help.dat", auto_input.cmd_names);
 #endif
 
 #ifdef _WIN32

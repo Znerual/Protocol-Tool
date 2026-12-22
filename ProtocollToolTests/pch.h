@@ -5,6 +5,8 @@
 #pragma once
 
 #include "gtest/gtest.h"
-#include "gmock/gmock.h"
 
+#ifdef _WIN32
+#include "gmock/gmock.h"
 #include <Shlwapi.h>
+#endif

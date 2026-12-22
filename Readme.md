@@ -12,7 +12,26 @@ The protocol-tool can be run in a portable, standalone mode or be installed. If 
 and place them in the same directory. Alternatively, the program can be installed using the `.msi` file. Paths will be taken care of and 
 also the option to autostart the program on startup exists. Additionally, shortcuts to the desktop and programs menu will be created.
 
-Currently, only windows 64 bit is supported.
+The `.exe` and `.msi` files are for 64 bit Windows. On Linux, build the program from source.
+
+## Build on Windows
+Open `ProtocollTool.sln` in Visual Studio 2022. Boost and [tabulate](https://github.com/p-ranav/tabulate) are needed, adapt their include paths in the project settings.
+
+## Build on Linux
+A compiler with C++20 support (tested with GCC 13), CMake, readline, Boost and [tabulate](https://github.com/p-ranav/tabulate) are needed. GoogleTest is optional, for the tests.
+
+```
+sudo apt install g++ cmake libreadline-dev libboost-dev libgtest-dev
+git clone --depth 1 --branch v1.5 https://github.com/p-ranav/tabulate ~/tabulate
+cmake -S . -B build -DTABULATE_INCLUDE_DIR=$HOME/tabulate/include
+cmake --build build
+ctest --test-dir build
+```
+
+The program reads `para.conf` and the `cmd*.dat` files from `/opt/protocol-tool`, where `sudo cmake --install build` places them. To run it without installation, copy these files from
+`ProtocollTool` to a folder of your choice and set `PROTOCOL_TOOL_HOME` to that folder. Set `BASE_PATH` in `para.conf` to the folder for your notes. Files are opened with `xdg-open`.
+
+Watching folders for new files is only implemented on Windows. `ProtocollToolLinux/watcher_linux.cpp` is an unfinished draft and not part of the build.
 
 # Advanved Features
 If the programm detects that pandoc is not installed it will ask you to install it. Although the tool itself is self sufficient and will work fine without pandoc, many
